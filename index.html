@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>高鐵購票日推算</title>
+<style>
+  :root{
+    --bg:#f1eeea; --card:#faf8f5; --ink:#3b3835; --muted:#8a847b; --line:#e2ddd5; --cell:#ebe7e0;
+    --accent:#a8715c; --accent-ink:#fff; --accent-soft:#efe5df;
+    --ok:#55725d; --ok-soft:#e3eae4; --warn:#8a6f3d; --warn-soft:#f0eadb;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#1f1d1b; --card:#292624; --ink:#ebe6df; --muted:#a39c92; --line:#3a3631; --cell:#34302c;
+      --accent:#c99a86; --accent-ink:#231a15; --accent-soft:#3a2d27;
+      --ok:#9db8a4; --ok-soft:#27312a; --warn:#cdb27d; --warn-soft:#353022;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  button,a{touch-action:manipulation}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    line-height:1.5;padding:max(20px,env(safe-area-inset-top)) 14px max(40px,env(safe-area-inset-bottom))}
+  main{max-width:480px;margin:0 auto}
+  h1{font-size:24px;margin:6px 4px 18px;display:flex;align-items:center;gap:12px}
+  h1 .logo{width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent);
+    display:grid;place-items:center;flex:none}
+  h1 .logo svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .wrap{display:grid;grid-template-columns:1fr;gap:6px;align-items:start}
+  .arrow{display:grid;place-items:center;color:var(--muted);font-size:28px;height:36px}
+  .arrow svg{transform:rotate(90deg)}
+  @media (min-width:860px){
+    main{max-width:980px}
+    .wrap{grid-template-columns:1fr 48px 1fr;gap:0}
+    .arrow{height:auto;align-self:center}
+    .arrow svg{transform:none}
+  }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .card h2{font-size:22px;color:var(--ink);font-weight:800;margin:0 0 14px;letter-spacing:.5px}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .card-head h2{margin:0}
+  .today-btn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;
+    border:1px solid var(--line);background:var(--cell);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .today-btn:active{transform:scale(.96)}
+  svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;min-height:52px}
+  .cal-title{flex:1;text-align:center;font-size:18px;font-weight:700}
+  .nav{width:52px;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--cell);
+    color:var(--ink);font-size:24px;cursor:pointer;display:grid;place-items:center;padding:0}
+  .nav:active{transform:scale(.95)}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .wd{font-size:12px;color:var(--muted);text-align:center;padding:2px 0 4px}
+  .wd.we{color:var(--accent)}
+  .day{min-height:48px;aspect-ratio:1/1;border:none;border-radius:12px;background:var(--cell);color:var(--ink);
+    font:inherit;font-size:17px;font-weight:600;cursor:pointer;display:grid;place-items:center;padding:0}
+  .day:active{transform:scale(.93)}
+  .day.blank{background:none;pointer-events:none}
+  .day.past{opacity:.3;pointer-events:none}
+  .day.we{color:var(--accent)}
+  .day.today{outline:2px solid var(--muted);outline-offset:-2px}
+  .day.wait{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)}
+  .day.sel,.day.wait.sel{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+  /* 唯讀月曆：降低可操作感 */
+  #cardB{background:transparent;border:2px dashed var(--line)}
+  .ro .nav{display:none}
+  .ro .day{pointer-events:none;cursor:default;background:transparent;color:var(--muted);font-weight:500}
+  .ro .day.we{color:var(--muted)}
+  .ro .day.today{outline:none}
+  .ro .day.sel{background:var(--ok);color:var(--accent-ink);font-weight:800;border-radius:50%}
+  .ro.pending .day.sel{background:var(--warn)}
+
+  #result{margin-top:14px}
+  #result .v{font-size:30px;font-weight:800;line-height:1.25}
+  #result .v.open{color:var(--ok)}
+  #result .v.wait{color:var(--warn)}
+  .status{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;
+    padding:12px 14px;border-radius:12px;margin-top:10px}
+  .status.wait{background:var(--warn-soft);color:var(--warn)}
+  .status.open{background:var(--ok-soft);color:var(--ok)}
+  .foot{font-size:12px;color:var(--muted);text-align:center;margin:16px 8px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>
+    <span class="logo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 9h18"/><rect x="8" y="11.5" width="8" height="5.5" rx="2"/><path d="M8 14.2h8"/><path d="M10 19.2h.01"/><path d="M14 19.2h.01"/></svg></span>
+    高鐵購票日推算
+  </h1>
+
+  <div class="wrap">
+    <section class="card">
+      <div class="card-head">
+        <h2>出發日</h2>
+        <button class="today-btn" id="todayBtn" type="button">
+          <svg class="i" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+          今天
+        </button>
+      </div>
+      <div id="calA"></div>
+    </section>
+
+    <div class="arrow" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div>
+
+    <section class="card" id="cardB">
+      <h2>可購票日</h2>
+      <div id="calB" class="ro"></div>
+      <div id="result" hidden>
+        <div class="v" id="open-v"></div>
+        <div class="status" id="status"></div>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">連假、春節等疏運期請以高鐵公告為準</p>
+</main>
+
+<script>
+/* 已公告的疏運期與開賣日（落在範圍內的日期會自動採用公告日，可自行新增） */
+const HOLIDAYS = [
+  {start:'2026-02-13', end:'2026-02-23', open:'2026-01-16'},
+  {start:'2026-02-26', end:'2026-03-02', open:'2026-01-29'},
+  {start:'2026-04-02', end:'2026-04-07', open:'2026-03-05'},
+  {start:'2026-04-30', end:'2026-05-04', open:'2026-04-02'},
+  {start:'2026-05-08', end:'2026-05-11', open:'2026-04-10'},
+  {start:'2026-06-18', end:'2026-06-22', open:'2026-05-21'},
+  {start:'2026-09-24', end:'2026-09-29', open:'2026-08-27'},
+  {start:'2026-10-08', end:'2026-10-12', open:'2026-09-10'}
+];
+
+const $ = id => document.getElementById(id);
+const WD = ['日','一','二','三','四','五','六'];
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const fmt = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}（${WD[d.getDay()]}）`;
+const stdOffset = dow => dow===6 ? 29 : dow===0 ? 30 : 28;
+const todayDate = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+
+const ICON_L = '<svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>';
+const ICON_R = '<svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
+const ICON_CHECK = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+const ICON_CLOCK = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+
+function countdown(ms){
+  const m = Math.floor(ms/60000), d = Math.floor(m/1440), h = Math.floor((m%1440)/60), mm = m%60;
+  return d ? `${d} 天 ${h} 小時` : h ? `${h} 小時 ${mm} 分` : `${mm} 分`;
+}
+
+/* 月曆元件 */
+function makeCal(root, {isDisabled, flag, onPick}){
+  root.innerHTML =
+    `<div class="cal-head"><button class="nav" type="button" data-a="-1" aria-label="上個月">${ICON_L}</button>
+     <div class="cal-title"></div>
+     <button class="nav" type="button" data-a="1" aria-label="下個月">${ICON_R}</button></div>
+     <div class="grid">${WD.map((w,i)=>`<div class="wd ${i===0||i===6?'we':''}">${w}</div>`).join('')}</div>
+     <div class="grid days" style="margin-top:2px"></div>`;
+  const t = todayDate();
+  const cal = { sel:null, vy:t.getFullYear(), vm:t.getMonth() };
+  const titleEl = root.querySelector('.cal-title'), daysEl = root.querySelector('.days');
+
+  cal.draw = () => {
+    titleEl.textContent = `${cal.vy} 年 ${cal.vm+1} 月`;
+    const first = new Date(cal.vy, cal.vm, 1).getDay();
+    const count = new Date(cal.vy, cal.vm+1, 0).getDate();
+    const tKey = ymd(todayDate());
+    let html = '';
+    for(let i=0;i<first;i++) html += '<div class="day blank"></div>';
+    for(let d=1; d<=count; d++){
+      const date = new Date(cal.vy, cal.vm, d), key = ymd(date), dow = date.getDay();
+      const cls = ['day'];
+      if(dow===0 || dow===6) cls.push('we');
+      if(key===tKey) cls.push('today');
+      if(isDisabled && isDisabled(date)) cls.push('past');
+      if(flag && flag(date)) cls.push('wait');
+      if(cal.sel && key===ymd(cal.sel)) cls.push('sel');
+      html += `<button type="button" class="${cls.join(' ')}" data-d="${key}">${d}</button>`;
+    }
+    daysEl.innerHTML = html;
+  };
+  cal.shift = n => {
+    let m = cal.vm + n, y = cal.vy;
+    while(m<0){ m+=12; y--; } while(m>11){ m-=12; y++; }
+    cal.vm = m; cal.vy = y; cal.draw();
+  };
+  cal.select = d => { cal.sel = d; cal.vy = d.getFullYear(); cal.vm = d.getMonth(); cal.draw(); };
+
+  root.addEventListener('click', e => {
+    const nav = e.target.closest('.nav');
+    if(nav){ cal.shift(Number(nav.dataset.a)); return; }
+    const b = e.target.closest('.day[data-d]');
+    if(b && onPick) onPick(parseYmd(b.dataset.d));
+  });
+  let sx = null, sy = null;
+  daysEl.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  daysEl.addEventListener('touchend', e => {
+    if(sx===null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.5) cal.shift(dx<0 ? 1 : -1);
+    sx = sy = null;
+  }, {passive:true});
+  cal.draw();
+  return cal;
+}
+
+let dep = null, open = null;
+
+function openOf(d){
+  const key = ymd(d);
+  const hol = HOLIDAYS.find(h => key>=h.start && key<=h.end);
+  return hol ? parseYmd(hol.open) : addDays(d, -stdOffset(d.getDay()));
+}
+
+const isPast = d => d < todayDate();
+const notYet = d => openOf(d) > todayDate();   // 還沒開賣（仍可選，會以虛線標示）
+
+const calA = makeCal($('calA'), {isDisabled: isPast, flag: notYet, onPick: d => {
+  if(isPast(d)) return;
+  dep = d; calA.select(d);
+  open = openOf(d);
+  calB.select(open);
+  render();
+  $('cardB').scrollIntoView({behavior:'smooth', block:'nearest'});
+}});
+const calB = makeCal($('calB'), {});
+$('todayBtn').addEventListener('click', () => {
+  const t = todayDate(); calA.vy = t.getFullYear(); calA.vm = t.getMonth(); calA.draw();
+});
+
+function render(){
+  if(!open){ $('result').hidden = true; return; }
+  const now = new Date(), isOpen = now >= open;
+  const md = `${open.getMonth()+1}/${open.getDate()}`;
+  const v = $('open-v'), st = $('status');
+  $('calB').classList.toggle('pending', !isOpen);
+  if(isOpen){
+    v.className = 'v open'; v.textContent = '現在可以買';
+    st.className = 'status open'; st.innerHTML = ICON_CHECK + `<span>${md} 起已開賣</span>`;
+  } else {
+    const days = Math.round((open - todayDate())/864e5);
+    v.className = 'v wait'; v.textContent = '還不能買';
+    st.className = 'status wait'; st.innerHTML = ICON_CLOCK + `<span>${days} 天後（${md} 00:00）開賣</span>`;
+  }
+  $('result').hidden = false;
+}
+setInterval(render, 30000);
+</script>
+</body>
+</html>
